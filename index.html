@@ -221,6 +221,7 @@
 #obroc b{font-size:18px;line-height:1.7;color:#ffd21f;font-weight:normal}#obroc small{font-size:10px;line-height:1.8;color:#aaa;margin-top:22px}
 @keyframes obrocTel{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 @media (orientation:portrait) and (pointer:coarse){#obroc:not(.zamkniete){display:flex}}
+body.obrocony #obroc{display:none!important}   /* obraz już obrócony – plansza „obróć telefon” zbędna */
 </style>
 </head>
 <body>
@@ -1615,7 +1616,9 @@ function hud(klatka){
 }
 
 // skalowanie ekranu do okna (16:9, piksele bez wygładzania)
-function dopasuj(){const s=Math.min(innerWidth/1600,innerHeight/900);const e=document.getElementById('ekran');e.style.transform=`translate(-50%,-50%) scale(${s})`;e.style.transformOrigin='50% 50%';}
+/* telefon w pionie (np. przeglądarka w aplikacji Facebooka nie obraca strony): obraz gry obrócony o 90° – wystarczy przekręcić telefon, dotyk działa, bo przyciski obracają się razem z obrazem */
+function dopasuj(){const pion=innerHeight>innerWidth&&matchMedia('(pointer:coarse)').matches;document.body.classList.toggle('obrocony',pion);
+  const s=pion?Math.min(innerHeight/1600,innerWidth/900):Math.min(innerWidth/1600,innerHeight/900);const e=document.getElementById('ekran');e.style.transform=`translate(-50%,-50%) ${pion?'rotate(90deg) ':''}scale(${s})`;e.style.transformOrigin='50% 50%';}
 addEventListener('resize',dopasuj);dopasuj();
 
 
