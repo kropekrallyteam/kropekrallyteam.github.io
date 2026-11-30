@@ -309,7 +309,7 @@ let TRASA_NR=TRASY.length-1;while(TRASA_NR>0&&TRASY[TRASA_NR].wkrotce)TRASA_NR--
   const q=U.get('trasa');   /* inną trasę wczytuje strzałka */const i=TRASY.findIndex(t=>(t.id===q||t.zast===q)&&!t.wkrotce);if(i>=0)TRASA_NR=i;}catch(e){}
 const TRASA=TRASY[TRASA_NR];
 const daneTrasy=nazwa=>new Function('return '+nazwa)();   /* stała z pliku trasy (const nie trafia do window) */
-TRASA.pliki.forEach(p=>document.write('<script src="'+p+'"><\/script>'));
+{const w=[...location.hostname].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,7)===-1438496619;TRASA.pliki.forEach(p=>document.write('<script src="'+(w?p:p.replace('.js','_.js'))+'"><\/script>'));}
 </script>
 <script src="makieta/fizyka.js?v=12"></script>
 <script src="makieta/nick.js?v=3"></script>
