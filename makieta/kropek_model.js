@@ -117,11 +117,22 @@ function kropek(ghost,malowanie){
     const SM=new THREE.SpriteMaterial({map:tg,transparent:true,depthWrite:false});
     for(const m of grupa.children.slice()){const sp=new THREE.Sprite(SM);sp.position.copy(m.position);sp.position.z+=.16;const szer=m.geometry.parameters.width?.6:.5;sp.scale.set(m.geometry.parameters.width?.36:.5,m.geometry.parameters.width?.12:.5,1);if(m.geometry.parameters.width)sp.position.z-=.1;grupa.add(sp);
       m.material.transparent=true;m.material.opacity=.85;}}   /* światła stop: miękka, rozmyta poświata zamiast ostrej plamki */
-   g.userData.ustawStop=on=>{grupa.visible=!!on;};}
+   g.userData.ustawStop=on=>{grupa.visible=!!on;};
+   // światła postojowe (noc): z tyłu słabsza czerwona poświata w górnej części lamp na słupkach, z przodu biało-żółta kulka na reflektorze
+   {const pos=new THREE.Group();pos.visible=false;g.add(pos);
+    const kul=(s)=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const c=cv.getContext('2d'),gr=c.createRadialGradient(32,32,2,32,32,32);s.forEach(([t,k])=>gr.addColorStop(t,k));c.fillStyle=gr;c.fillRect(0,0,64,64);return new THREE.CanvasTexture(cv);};
+    const tyl=new THREE.SpriteMaterial({map:kul([[0,'rgba(255,110,80,1)'],[.2,'rgba(255,45,25,.85)'],[.5,'rgba(255,20,8,.3)'],[1,'rgba(255,0,0,0)']]),transparent:true,depthWrite:false,opacity:.62});
+    const prz=new THREE.SpriteMaterial({map:kul([[0,'rgba(255,255,250,1)'],[.22,'rgba(255,246,205,1)'],[.5,'rgba(255,226,140,.45)'],[1,'rgba(255,210,110,0)']]),transparent:true,depthWrite:false});
+    const bia=new THREE.SpriteMaterial({map:kul([[0,'rgba(255,255,255,1)'],[.25,'rgba(240,247,255,1)'],[.5,'rgba(215,232,255,.45)'],[1,'rgba(200,220,255,0)']]),transparent:true,depthWrite:false});
+    for(const sd of [-1,1]){let z=-9;VV.forEach(p=>{if(Math.abs(p[0]-sd*.54)<.06&&Math.abs(p[1]-1.15)<.05)z=Math.max(z,p[2]);});if(z<0)z=1.45;
+     const a=new THREE.Sprite(tyl);a.position.set(sd*.56,1.13,z+.1);a.scale.set(.3,.44,1);pos.add(a);
+     const b=new THREE.Sprite(prz);b.position.set(sd*.6,.68,-1.74);b.scale.set(.5,.5,1);pos.add(b);
+     if(KTO==='janusz'){const h=new THREE.Sprite(bia);h.position.set(sd*.68,.31,-1.84);h.scale.set(.36,.36,1);pos.add(h);}}   /* halogeny w zderzaku: białe, tylko auto Janusza */
+    g.userData.ustawPost=on=>{pos.visible=!!on;};}}
   // przód wg zdjęcia: okrągłe halogeny z jasnym pierścieniem i czarna kratka w plaster miodu w dolnym wlocie
   {const zP=(x,y)=>{let z=9;VV.forEach(p=>{if(Math.abs(p[0]-x)<.05&&Math.abs(p[1]-y)<.04)z=Math.min(z,p[2]);});return z<9?z:-1.9;};
    const hal=plotno(32,32,(c,w,h)=>{c.fillStyle="#141416";c.beginPath();c.arc(16,16,15,0,7);c.fill();c.strokeStyle="#e8f4ff";c.lineWidth=4;c.beginPath();c.arc(16,16,10,0,7);c.stroke();c.fillStyle="#cfd6dc";c.beginPath();c.arc(16,16,6,0,7);c.fill();});
-   for(const k of [-1,1]){const x=k*.52,y=.31;const m=new THREE.Mesh(new THREE.CircleGeometry(.075,16),hal);m.position.set(x,y,Math.min(zP(x-.06,y),zP(x,y),zP(x+.06,y))-.03);m.rotation.y=Math.PI-k*.35;g.add(m);}
+   if(KTO==='janusz')for(const k of [-1,1]){const x=k*.68,y=.31;const m=new THREE.Mesh(new THREE.CircleGeometry(.075,16),hal);m.position.set(x,y,Math.min(zP(x-.06,y),zP(x,y),zP(x+.06,y))-.03);m.rotation.y=Math.PI-k*.35;g.add(m);}
    const kr=plotno(64,16,(c,w,h)=>{c.fillStyle="#141518";c.fillRect(0,0,w,h);c.strokeStyle="#3a3d44";for(let yy=0;yy<h;yy+=4)for(let xx=(yy/4)%2*3;xx<w;xx+=6){c.beginPath();c.moveTo(xx,yy+2);c.lineTo(xx+2,yy);c.lineTo(xx+4,yy+2);c.lineTo(xx+2,yy+4);c.closePath();c.stroke();}});
    const m2=new THREE.Mesh(new THREE.PlaneGeometry(.62,.12),kr);m2.position.set(0,.29,zP(0,.29)-.012);m2.rotation.y=Math.PI;g.add(m2);}
   // lusterka: żółta obudowa na czarnej stopce, przy przednim rogu szyby bocznej (wg zdjęć)
