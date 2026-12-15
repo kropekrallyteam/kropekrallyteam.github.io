@@ -2244,6 +2244,13 @@ async function wczytaj(ctx,url){let ab;const k=url.indexOf("pisk")>=0?"pisk":"pe
   return await new Promise((ok,blad)=>ctx.decodeAudioData(ab,ok,blad));}
 function petlaBezTrzasku(ctx,buf,X){const d=buf.getChannelData(0),n=Math.floor(buf.sampleRate*X),L=d.length-n;const nb=ctx.createBuffer(1,L,buf.sampleRate);const o=nb.getChannelData(0);
   for(let i=0;i<L;i++)o[i]=d[i];for(let i=0;i<n;i++){const u=i/n;o[i]=d[i]*u+d[L+i]*(1-u);}return nb;}
+/* Barbórka (śnieg): zamiast pisku opon szuranie – szum tartego śniegu (pasmo ok. 250–3000 Hz, nierówna głośność) z drobnym chrzęstem; wyliczane w grze, bez nagrania */
+function szuranieBufor(ctx){const sr=ctx.sampleRate,n=Math.floor(sr*3.2),b=ctx.createBuffer(1,n,sr),o=b.getChannelData(0),kf=h=>1-Math.exp(-2*Math.PI*h/sr),a1=kf(2600),a2=kf(260),a3=kf(9),a4=kf(3800),a5=kf(900);
+  let l1=0,l2=0,fl=0,ch=0,zi=0,zl=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;l1+=a1*(w-l1);l2+=a2*(l1-l2);fl+=a3*((Math.random()*2-1)-fl);if(Math.random()<150/sr)ch=.35+Math.random()*.9;ch*=1-1/(sr*.0045);zi+=a4*((Math.random()*2-1)*ch-zi);zl+=a5*(zi-zl);
+    o[i]=(l1-l2)*Math.max(.35,1+fl*22)+(zi-zl)*.9;}
+  let e=0;for(let i=0;i<n;i++)e+=o[i]*o[i];const k=.2/Math.sqrt(e/n);for(let i=0;i<n;i++)o[i]=Math.max(-.95,Math.min(.95,o[i]*k));return petlaBezTrzasku(ctx,b,0.3);}
+function szuranieStart(ctx,wy){const src=ctx.createBufferSource();src.buffer=szuranieBufor(ctx);src.loop=true;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1500;const g=ctx.createGain();g.gain.value=0;src.connect(lp);lp.connect(g);g.connect(wy);src.start();return {src,lp,g};}
+function szuranieUstaw(z,t,p,v,cisza){z.g.gain.setTargetAtTime(cisza?0:Math.pow(p,1.1)*(.45+Math.min(v,22)/22*.65),t,.07);z.lp.frequency.setTargetAtTime(1100+Math.min(v,30)*70+p*900,t,.1);z.src.playbackRate.setTargetAtTime(.85+Math.min(v,30)*.012,t,.1);}
 function dzwiekStart(){if(DZW.ok){DZW.ctx.resume();return;}try{
   const ctx=new (window.AudioContext||window.webkitAudioContext)();DZW.ctx=ctx;
   const master=ctx.createGain();master.gain.value=0.7;master.connect(ctx.destination);DZW.master=master;const an=ctx.createAnalyser();an.fftSize=1024;master.connect(an);DZW.an=an;   /* miernik do testów */
@@ -2251,7 +2258,7 @@ function dzwiekStart(){if(DZW.ok){DZW.ctx.resume();return;}try{
   const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;DZW.szum=buf;
   DZW.okno=new Float32Array(64).map((_,i)=>Math.sin(Math.PI*i/63)**2);
   wczytaj(ctx,'dzwieki/silnik_petle.wav').then(b=>{DZW.petle=(window.SILNIK_PETLE||[]).map(q=>{const src=ctx.createBufferSource();src.buffer=b;src.loop=true;src.loopStart=q.od+(q.dluga?0:0.005);src.loopEnd=q.od+q.dl-(q.dluga?0:0.005);const g=ctx.createGain();g.gain.value=0;src.connect(g);g.connect(DZW.silWej);src.start(0,q.od+(q.dluga?0:0.005));return {q,src,g};});}).catch(()=>{});   /* pętle silnika z nagrania z zewnątrz (Janusz / Arkadiusz) */
-  wczytaj(ctx,'dzwieki/pisk.ogg').then(b=>{const src=ctx.createBufferSource();src.buffer=petlaBezTrzasku(ctx,b,0.15);src.loop=true;const g=ctx.createGain();g.gain.value=0;src.connect(g);g.connect(master);src.start();DZW.pisk={src,g};}).catch(()=>{});
+  if(MIASTO)DZW.szur=szuranieStart(ctx,master);else wczytaj(ctx,'dzwieki/pisk.ogg').then(b=>{const src=ctx.createBufferSource();src.buffer=petlaBezTrzasku(ctx,b,0.15);src.loop=true;const g=ctx.createGain();g.gain.value=0;src.connect(g);g.connect(master);src.start();DZW.pisk={src,g};}).catch(()=>{});
   DZW.ok=true;}catch(e){DZW.ok=false;}}
 // ziarno silnika z fragmentu banku najbliższego obrotom
 function ziarno(t,rpm,gaz){const B=SILNIK_BANK;let best=B[0],bd=1e9;for(const s of B){const d=Math.abs(Math.log(rpm/s.rpm));if(d<bd){bd=d;best=s;}}
@@ -2272,6 +2279,7 @@ function dzwiekAktualizuj(gaz){if(!DZW.ok)return;const ctx=DZW.ctx,t=ctx.current
   // pisk opon: poślizg boczny lub ręczny, tylko na asfalcie i przy prędkości
   const v=Math.hypot(A.vx,A.vz),s=samples[A.idx],off=Math.abs((A.x-s.p.x)*SIM.NX[A.idx]+(A.z-s.p.z)*SIM.NZ[A.idx]);
   let p=0;if(v>6&&off<wDrogi(A.idx)/2+0.5&&!A.wPowietrzu){p=Math.max(0,Math.min(1,(Math.abs(A.poslizg||0)-0.12)/0.35));if(A.we&&A.we.reczny)p=Math.max(p,0.7);if(A.we&&A.we.ham&&v>15)p=Math.max(p,0.35);}
+  if(DZW.szur){let q=0;if(v>3&&!A.wPowietrzu&&stan!=='menu'){q=Math.max(0,Math.min(1,(Math.abs(A.poslizg||0)-0.08)/0.4));if(A.we&&A.we.reczny)q=Math.max(q,0.7);if(A.we&&A.we.ham&&v>8)q=Math.max(q,0.4);}szuranieUstaw(DZW.szur,t,q,v,cisza);}   /* śnieg: szuranie w poślizgu, na ręcznym i przy mocnym hamowaniu – także poza jezdnią */
   if(DZW.pisk){DZW.pisk.g.gain.setTargetAtTime(cisza?0:Math.pow(p,1.2)*0.9,t,.05);DZW.pisk.src.playbackRate.setTargetAtTime(0.92+p*0.12+Math.min(v,40)*0.002,t,.1);}}
 function dzwiekStrzal(){if(!DZW.ok||DZW.wycisz)return;const ctx=DZW.ctx,t0=ctx.currentTime;const ile=1+Math.floor(Math.random()*3);   /* seria 1–3 strzałów z wydechu */
   for(let k=0;k<ile;k++){const t=t0+k*(0.035+Math.random()*0.05),moc=k?0.6+Math.random()*0.4:1;
