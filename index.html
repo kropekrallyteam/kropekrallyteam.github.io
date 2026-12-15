@@ -2250,7 +2250,7 @@ function szuranieBufor(ctx){const sr=ctx.sampleRate,n=Math.floor(sr*3.2),b=ctx.c
     o[i]=(l1-l2)*Math.max(.35,1+fl*22)+(zi-zl)*.9;}
   let e=0;for(let i=0;i<n;i++)e+=o[i]*o[i];const k=.2/Math.sqrt(e/n);for(let i=0;i<n;i++)o[i]=Math.max(-.95,Math.min(.95,o[i]*k));return petlaBezTrzasku(ctx,b,0.3);}
 function szuranieStart(ctx,wy){const src=ctx.createBufferSource();src.buffer=szuranieBufor(ctx);src.loop=true;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1500;const g=ctx.createGain();g.gain.value=0;src.connect(lp);lp.connect(g);g.connect(wy);src.start();return {src,lp,g};}
-function szuranieUstaw(z,t,p,v,cisza){z.g.gain.setTargetAtTime(cisza?0:Math.pow(p,1.1)*(.45+Math.min(v,22)/22*.65),t,.07);z.lp.frequency.setTargetAtTime(1100+Math.min(v,30)*70+p*900,t,.1);z.src.playbackRate.setTargetAtTime(.85+Math.min(v,30)*.012,t,.1);}
+function szuranieUstaw(z,t,p,v,cisza){z.g.gain.setTargetAtTime(cisza?0:.5*Math.pow(p,1.1)*(.45+Math.min(v,22)/22*.65),t,.07);z.lp.frequency.setTargetAtTime(1100+Math.min(v,30)*70+p*900,t,.1);z.src.playbackRate.setTargetAtTime(.85+Math.min(v,30)*.012,t,.1);}
 function dzwiekStart(){if(DZW.ok){DZW.ctx.resume();return;}try{
   const ctx=new (window.AudioContext||window.webkitAudioContext)();DZW.ctx=ctx;
   const master=ctx.createGain();master.gain.value=0.7;master.connect(ctx.destination);DZW.master=master;const an=ctx.createAnalyser();an.fftSize=1024;master.connect(an);DZW.an=an;   /* miernik do testów */
