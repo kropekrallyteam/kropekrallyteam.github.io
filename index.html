@@ -315,7 +315,7 @@ TRASY.push({id:'barborka_2026',tryb:'zawody',rajd:true,regulamin:'regulamin_barb
 {const t=TRASY[TRASY.length-1],lok=/^(localhost|127\.0\.0\.1)$/.test(location.hostname),pr=lok&&new URLSearchParams(location.search).get('rajd');
   if(pr==='data'){const c=Date.parse(new URLSearchParams(location.search).get('teraz'))-Date.now(),n=Date.now.bind(Date);Date.now=()=>n()+c;}   /* ?rajd=data&teraz=2026-12-23T22:30:00 – prawdziwe terminy, udawany zegar */
   else if(pr==='ta'){t.od=t.do=t.taOd='2026-12-01T10:00:00+01:00';}else if(pr)t.od='2026-12-01T10:00:00+01:00';else if(lok){t.rajd=false;t.tryb='ea';delete t.od;delete t.do;}
-  if(pr&&pr!=='data')document.write('<script src="../narzedzia/atrapa_serwera.js?t='+Date.now()+'"><\/script>');
+  if(pr&&(pr!=='data'||new URLSearchParams(location.search).get('atrapa')))document.write('<script src="../narzedzia/atrapa_serwera.js?t='+Date.now()+'"><\/script>');
   if(t.rajd&&Date.now()>=Date.parse(t.taOd))t.tryb='ta';}
 const TRYBY={ea:'WCZESNY DOSTĘP',zawody:'ZAWODY',ta:'TIME ATTACK'};
 /* zawody i ich Time Attack to JEDNA karta: do końca zawodów karta ZAWODY, potem ta sama karta sama przechodzi w TIME ATTACK
@@ -1630,7 +1630,7 @@ const sumaCz=L=>Math.round(L.reduce((a,b)=>a+b,0)*1000)/1000;
 function zMoimRajdem(W){const s=RAJD.stan,b=s&&s.najlepszy;if(!TRASA.rajd||!b||s.poza||!GRACZ.nick||(s.tryb==='TA')!==(RANK.karta==='ta'))return W;const j=(W||[]).find(w=>w.nick===GRACZ.nick);if(j&&+j.czas<=b.czas)return W;return (W||[]).filter(w=>w!==j).concat({nick:GRACZ.nick,czas:b.czas,czasy:b.czasy}).sort((a,c)=>a.czas-c.czas);}
 /* klasyfikacja po PS1 / po PS1 + PS2: inni z międzyczasami swojego najlepszego rajdu, gracz z czasami rajdu, który właśnie jedzie */
 function rysujPo(){const tab=document.getElementById('rTab'),n=RANK.po,M=mojeCzasyPo(),poza=!!(RAJD.stan&&RAJD.stan.poza),med=['🏆','🥈','🥉'];tab.classList.remove('zaw','zaw6');if(n>1)tab.classList.add('zaw6');
-  const w=(x,p)=>{const L=(x.czasy||[]).slice(0,n).map(Number);return L.length===n&&L.every(c=>c>0)?{nick:x.nick,L,s:sumaCz(L),p}:null;},ja=M&&GRACZ.nick?{nick:GRACZ.nick,L:M,s:sumaCz(M),p:poza,ja:true}:null,nie=x=>x&&!(ja&&x.nick===GRACZ.nick);
+  const w=(x,p)=>{const L=(x.czasy||[]).slice(0,n).map(Number);return L.length===n&&L.every(c=>c>0)?{nick:x.nick,L,s:sumaCz(L),p}:null;},ja=M&&GRACZ.nick&&jawny(GRACZ)?{nick:GRACZ.nick,L:M,s:sumaCz(M),p:poza,ja:true}:null,nie=x=>x&&!(ja&&x.nick===GRACZ.nick);
   const W=(RANK.W||[]).map(x=>w(x,false)).filter(nie),P=(RANK.poza||[]).map(x=>w(x,true)).filter(nie);if(ja)(poza?P:W).push(ja);W.sort((a,b)=>a.s-b.s);
   if(!W.length&&!P.length){tab.innerHTML='<tr><td colspan="6" style="color:#aaa;border:none;padding:40px">RANKING JEST JESZCZE PUSTY</td></tr>';return;}
   const wiersz=(x,i)=>`<tr class="${x.p?'poza':i===0?'p1':''}${x.ja?' ja':''}"><td class="m">${x.p?'–':i+1+'.'}</td><td class="n">${nickH(x.nick)}${x.p?'<span class="nowy">POZA KONKURSEM</span>':x.ja?' <span class="nowy">TERAZ</span>':''}</td>${n>1?x.L.map(c=>`<td class="ps">${fmtR(c)}</td>`).join(''):''}<td class="c">${fmtR(x.s)}<span class="medal">${x.p?'':med[i]||''}</span></td></tr>`;
@@ -1734,6 +1734,8 @@ const ZAW={stan:null,token:null,nr:0,laduje:false,blad:'',zapoz:false};let GRA_P
 const czyRajd=()=>!!TRASA.rajd&&TRASY[ODC]===TRASA;
 const czyZawody=()=>TRASA.tryb==='zawody'&&!TRASA.rajd&&TRASY[ODC]===TRASA;
 /* przed startem zawodów: ekran zawodów działa (regulamin, rejestracja, ranking), ale bez jazdy – także bez zapoznania */
+/* rajd przed godziną startu: wpuszczany jest tylko organizator (poza konkursem) i tylko gdy serwer ma już otwarty rajd (arkusz Ustawienia, rajd_od) */
+const rajdPrzed=t=>przedStartem(t)&&!(t===TRASA&&RAJD.stan&&RAJD.stan.poza&&RAJD.stan.tryb==='RAJD');
 const przedStartem=t=>t.tryb==='zawody'&&!!t.od&&Date.now()<Date.parse(t.od);
 const odcGodz=t=>odcData(t)+' '+new Date(t).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
 {const z=TRASY.find(t=>t.tryb==='zawody'),ms=z&&z.od?Date.parse(z.od)-Date.now():-1;if(ms>0&&ms<864e5)setTimeout(()=>{if(stan==='menu')pokazOdcinek();},ms+1500);}   /* strona otwarta w chwili startu – przycisk odblokuje się sam */
@@ -1781,17 +1783,17 @@ const rajdNastepny=()=>(RAJD.stan&&RAJD.stan.otwarty&&RAJD.stan.otwarty.nastepny
 function rajdKarta(t,inf,sb){const op=document.getElementById('odcOpis'),st=RAJD.stan,zaw=t.tryb==='zawody',b=st&&st.najlepszy,n=rajdNastepny(),o=st&&st.otwarty;
   const link=!GRACZ.nick?' · <span class="link" id="zKontoLink">ZAŁÓŻ KONTO I ZGŁOŚ SIĘ</span>':!st?' · <span style="color:#888">'+(RAJD.sprawdzone?'BRAK POŁĄCZENIA':'SPRAWDZAM ZGŁOSZENIE…')+'</span>':st.poza?' · ORGANIZATOR – POZA KONKURSEM':' · <span class="link" id="zRejLink">'+(st.zarejestrowany?'EDYTUJ ZGŁOSZENIE':'ZGŁOŚ SIĘ DO RAJDU')+'</span>';
   const suma=o&&n>1?o.czasy.filter(x=>x!=null).reduce((a,c)=>a+c,0):0;
-  op.textContent=t.opis+(przedStartem(t)?' · START '+odcGodz(t.od):zaw&&zawKoniec(t)?' · RAJD ZAKOŃCZONY':suma?` · PO PS${n-1}: ${fmtR(suma)}`:b?' · TWÓJ NAJLEPSZY RAJD: '+fmtR(b.czas)+(b.miejsce?' · MIEJSCE '+b.miejsce:''):zaw?' · DO '+odcGodz(t.do):'');
+  op.textContent=t.opis+(rajdPrzed(t)?' · START '+odcGodz(t.od):zaw&&zawKoniec(t)?' · RAJD ZAKOŃCZONY':suma?` · PO PS${n-1}: ${fmtR(suma)}`:b?' · TWÓJ NAJLEPSZY RAJD: '+fmtR(b.czas)+(b.miejsce?' · MIEJSCE '+b.miejsce:''):zaw?' · DO '+odcGodz(t.do):'');
   if(zaw&&zawKoniec(t)){sb.textContent='WYNIKI '+odcGodz(t.taOd);sb.classList.add('nieaktywny');return;}
   inf.innerHTML=(RAJD.blad?'<span class="blad">'+htmlTekst(RAJD.blad)+'</span><br>':'')+'PS1, PS2 I PS3 JEDEN PO DRUGIM · LICZY SIĘ NAJLEPSZA SUMA · <a href="przejazd.html" target="_blank">FILM: JAK JECHAĆ</a>'+(zaw?'<br>START W RAJDZIE OZNACZA AKCEPTACJĘ <a href="'+t.regulamin+'" target="_blank" rel="noopener">REGULAMINU</a> I ZASAD RODO'+link:'');
   const zl=document.getElementById('zRejLink');if(zl)zl.onclick=otworzZawOkno;const zk=document.getElementById('zKontoLink');if(zk)zk.onclick=()=>otworzKonto('wybor',false);
   if(GRACZ.nick&&st&&!st.zarejestrowany){sb.textContent='ZGŁOŚ SIĘ DO RAJDU';return;}
-  if(przedStartem(t)){sb.textContent='START '+odcGodz(t.od);sb.classList.add('nieaktywny');return;}
+  if(rajdPrzed(t)){sb.textContent='START '+odcGodz(t.od);sb.classList.add('nieaktywny');return;}
   if(!GRACZ.nick){sb.textContent='START (ENTER)';return;}
   if(rajdCzeka()&&!RAJD.laduje){sb.textContent='WYŚLIJ WYNIK PONOWNIE';return;}
   sb.textContent=!st?(RAJD.laduje?'SPRAWDZAM…':'START (ENTER)'):n>1?'START DO PS'+n:st.ukonczone?'JESZCZE RAZ CAŁY RAJD (PS1)':'START RAJDU (PS1)';}
 async function rajdStart(){if(ZAW_CZEKA||stan!=='menu')return;if(rajdCzeka()||!RAJD.stan){RAJD.blad='';await rajdOdswiez();return;}if(!RAJD.stan.zarejestrowany){otworzZawOkno();return;}
-  if(przedStartem(TRASA)||(TRASA.tryb==='zawody'&&zawKoniec(TRASA))){pokazOdcinek();return;}const n=rajdNastepny();if(n!==PS_NR){psWczytaj(n);return;}
+  if(rajdPrzed(TRASA)||(TRASA.tryb==='zawody'&&zawKoniec(TRASA))){pokazOdcinek();return;}const n=rajdNastepny();if(n!==PS_NR){psWczytaj(n);return;}
   RAJD.blad='';ZAW_CZEKA=true;ladowanieStartu('ŁADOWANIE<br>PS'+n+'…');let o=null;try{o=await posrednik({akcja:'rajd_start',rajd:TRASA.id,kod:GRACZ.kod,nick:GRACZ.nick,ps:n});}catch(e){}ZAW_CZEKA=false;
   if(!o||!o.ok){koniecLadowaniaStartu(true);if(o&&o.stan){RAJD.stan=o.stan;rajdZapamietaj();}RAJD.blad=o?o.blad||'NIE UDAŁO SIĘ WYSTARTOWAĆ':'BRAK POŁĄCZENIA – START WYMAGA INTERNETU';pokazOdcinek();return;}
   RAJD.token=o.token;RAJD.ostToken=o.token;if(RAJD.stan)RAJD.stan.otwarty=null;rajdZapamietaj();startJazdy();koniecLadowaniaStartu();}
