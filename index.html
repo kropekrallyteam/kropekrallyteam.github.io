@@ -703,6 +703,17 @@ const KAFEL_M=120;   // bok kafla instancji (m): 120 – o ok. 1000 obiektów mn
 function zbudujWzory(){for(const n in WZORY){const w=WZORY[n];if(!w.poz.length)continue;const grupy=new Map();const p=new THREE.Vector3();
   for(const m of w.poz){p.setFromMatrixPosition(m);const k=Math.floor(p.x/KAFEL_M)+","+Math.floor(p.z/KAFEL_M);if(!grupy.has(k))grupy.set(k,{lista:[],x:(Math.floor(p.x/KAFEL_M)+.5)*KAFEL_M,z:(Math.floor(p.z/KAFEL_M)+.5)*KAFEL_M});grupy.get(k).lista.push(m);}
   for(const g of grupy.values())for(const c of w.czesci){const im=new THREE.InstancedMesh(c.geo,c.mat,g.lista.length);g.lista.forEach((m,i)=>im.setMatrixAt(i,m));im.castShadow=c.cien&&/^(dab|swierk|brzoza|dom|stodola)/.test(n);   /* cień rzucają tylko drzewa i domy – drobnica bez cienia (mniej pracy, bez przycięć) */im.receiveShadow=c.odb;im.frustumCulled=false;im.userData.kafel=[g.x,g.z];scene.add(im);KAFLE.push(im);}}}
+/* miasto: w każdym kaflu rysowane są tylko te egzemplarze (ludzie, barierki, słupki...), które są w kadrze + zapas; lista odświeża się co 2 m ruchu kadru albo po zmianie przybliżenia.
+   Kamera patrzy zawsze w tę samą stronę, więc wystarczy prostokąt: w prawo = x, w górę ekranu = y·cos − z·sin kąta kamery */
+let KADR=null;
+function pokazEgzemplarze(x,z,szer,wys,kat){const zap=3.5,C=Math.cos(kat),S=Math.sin(kat),v=-z*S;
+  if(KADR&&Math.abs(KADR[0]-x)<2&&Math.abs(KADR[1]-v)<2&&szer<=KADR[2]+1&&wys<=KADR[3]+1&&szer>KADR[2]-6)return;KADR=[x,v,szer,wys];const hx=szer/2+zap,hv=wys/2+zap;
+  for(const im of KAFLE){let e=im.userData.egz;if(!e){im.geometry.computeBoundingSphere();const s=im.geometry.boundingSphere,n=im.instanceMatrix.count,wz=im.instanceMatrix.array.slice(),m=new THREE.Matrix4(),p=new THREE.Vector3();e=im.userData.egz={wz,n,U:new Float32Array(n),V:new Float32Array(n),R:new Float32Array(n),ost:''};
+      for(let i=0;i<n;i++){m.fromArray(wz,i*16);p.copy(s.center).applyMatrix4(m);e.U[i]=p.x;e.V[i]=p.y*C-p.z*S;e.R[i]=s.radius*m.getMaxScaleOnAxis();}im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);}
+    if(im.castShadow){im.visible=true;continue;}
+    let k=0,zm=false;const A=im.instanceMatrix.array,L=e.L||(e.L=new Int32Array(e.n).fill(-1));
+    for(let i=0;i<e.n;i++){if(Math.abs(e.U[i]-x)>hx+e.R[i]||Math.abs(e.V[i]-v)>hv+e.R[i])continue;if(L[k]!==i){L[k]=i;zm=true;const a=k*16,b=i*16;for(let q=0;q<16;q++)A[a+q]=e.wz[b+q];}k++;}
+    im.count=k;im.visible=k>0;if(zm){const ur=im.instanceMatrix.updateRange;ur.count=Math.max(ur.count,k*16);im.instanceMatrix.needsUpdate=true;}}}
 function pokazKafle(x,z,r){for(const im of KAFLE){const [kx,kz]=im.userData.kafel;im.visible=Math.abs(kx-x)<r+KAFEL_M/2&&Math.abs(kz-z)<r+KAFEL_M/2;}}
 // 5 dębów (po jednym na kolor liści) + 2 świerki; 3 domy
 function budujBrzoze(v){const g=new THREE.Group();const pn=new THREE.Mesh(GEO_PIEN,M(0xebe6da));pn.scale.set(.75,5.2,.75);pn.position.y=2.6;pn.castShadow=true;g.add(pn);
@@ -1323,7 +1334,7 @@ for(const P of [MP.chodnik_krawezniki.staly,[...MP.chodnik_krawezniki.jednokieru
     const pos=g.attributes.position,nor=g.attributes.normal,uv=g.attributes.uv;for(let k=0;k<pos.count;k++){if(Math.abs(nor.getY(k))>.5){uv.setXY(k,0,0);continue;}const u=(pos.getX(k)*Math.abs(nor.getZ(k))+pos.getZ(k)*Math.abs(nor.getX(k)))/3;uv.setXY(k,u,pos.getY(k)/3);}
     const kol0=TYNK[Math.floor(br()*TYNK.length)],kol=KB[nb]||kol0,mia=['garage','garages','shed'].includes(typ);
     const mat=[new THREE.MeshLambertMaterial(mia?{color:kol}:OK_NOC?{color:kol,map:OK_NOC[0],emissive:0xffffff,emissiveMap:OK_NOC[1]}:{color:kol,map:TX_OKNA}),new THREE.MeshLambertMaterial({color:kol})];
-    g.clearGroups();const idx=g.index?g.index.count:pos.count;for(let k=0;k<idx;k+=3){const a=g.index?g.index.getX(k):k;g.addGroup(k,3,Math.abs(nor.getY(a))>.5?1:0);}
+    g.clearGroups();const idx=g.index?g.index.count:pos.count;for(let k=0;k<idx;k+=3){const a=g.index?g.index.getX(k):k;const mi=Math.abs(nor.getY(a))>.5?1:0,ost=g.groups[g.groups.length-1];if(ost&&ost.materialIndex===mi)ost.count+=3;else g.addGroup(k,3,mi);}   /* sąsiednie trójkąty w jednej grupie – dom to 2 polecenia rysowania zamiast kilkudziesięciu */
     const m=new THREE.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;m.userData.nieScalaj=true;scene.add(m);
     const dach=new THREE.Mesh(new THREE.ShapeGeometry(sh),(()=>{const k=SC.dachy[nb]||[100,102,108];return new THREE.MeshLambertMaterial({color:new THREE.Color(k[0]/255,k[1]/255,k[2]/255).lerp(new THREE.Color(.82,.85,.88),.38)});})());dach.rotation.x=-Math.PI/2;dach.position.y=h+.03;scene.add(dach);   /* kolor dachu z ortofoto, przyprószony śniegiem */
     const gz=[];for(let k=0;k<P.length;k++){const a=P[k],b=P[(k+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1)continue;const gm=new THREE.Mesh(new THREE.BoxGeometry(L+.3,.3,.35),M(0xe9edf0));gm.position.set((a[0]+b[0])/2,h+.1,(a[1]+b[1])/2);gm.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);scene.add(gm);}});   /* śnieg na gzymsie */
@@ -1484,6 +1495,10 @@ function scal(){
     doUsuniecia.push(o);});
   doUsuniecia.forEach(o=>o.parent.remove(o));
   const cat=a=>{let L=0;a.forEach(x=>L+=x.length);const r=new Float32Array(L);let k=0;a.forEach(x=>{r.set(x,k);k+=x.length;});return r;};
+  /* miasto: siatki ciągnące się przez całą trasę (krawężniki, chodniki) pocięte na pola 50×50 m – poza kadrem są pomijane; trójkąty i wygląd bez zmian */
+  if(MIASTO)for(const [kl,G] of [...grupy]){const P=cat(G.poz);if(P.length/9<1500)continue;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let i=0;i<P.length;i+=3){x0=Math.min(x0,P[i]);x1=Math.max(x1,P[i]);z0=Math.min(z0,P[i+2]);z1=Math.max(z1,P[i+2]);}if(x1-x0<70&&z1-z0<70)continue;
+    const Nn=cat(G.nor),C=cat(G.kol),pola=new Map();for(let i=0;i<P.length;i+=9){const k=Math.floor((P[i]+P[i+3]+P[i+6])/150)+','+Math.floor((P[i+2]+P[i+5]+P[i+8])/150);let L=pola.get(k);if(!L)pola.set(k,L=[]);L.push(i);}
+    grupy.delete(kl);pola.forEach((L,k)=>{const wyt=a=>{const r=new Float32Array(L.length*9);L.forEach((i,j)=>r.set(a.subarray(i,i+9),j*9));return [r];};grupy.set(kl+'/'+k,{typ:G.typ,side:G.side,cien:G.cien,poz:wyt(P),nor:wyt(Nn),kol:wyt(C)});});}
   let ile=0;grupy.forEach(G=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(cat(G.poz),3));g.setAttribute('normal',new THREE.BufferAttribute(cat(G.nor),3));g.setAttribute('color',new THREE.BufferAttribute(cat(G.kol),3));
     const mat=G.typ==='L'?new THREE.MeshLambertMaterial({vertexColors:true,side:G.side}):new THREE.MeshBasicMaterial({vertexColors:true,side:G.side});
     const ms=new THREE.Mesh(g,mat);ms.castShadow=G.typ==='L'&&G.cien;ms.receiveShadow=G.typ==='L';scene.add(ms);ile++;});
@@ -1512,6 +1527,15 @@ function scal(){
   // puste grupy po scaleniu – usuwane, żeby scena miała mniej obiektów do przejścia w każdej klatce
   let puste=0;const czysc=o=>{for(const c of o.children.slice())czysc(c);if(o!==scene&&o.isGroup&&o!==sun.target&&o.children.length===0&&!(o.userData&&o.userData.nieScalaj)){o.parent.remove(o);puste++;}};czysc(scene);
   return {usuniete:doUsuniecia.length,siatki:ile,drobne:usun2.length,siatki2:ile2,puste};}
+/* części pojazdu o takim samym materiale w jednej siatce (miejsce w grupie bez zmian). wgWartosci=false: tylko ta sama sztuka materiału – bezpieczne, gdy gra zmienia kolor świateł */
+function zlaczCzesci(g,wgWartosci,pomin){g.updateMatrixWorld(true);const odwr=new THREE.Matrix4().copy(g.matrixWorld).invert(),K=new Map(),M=new THREE.Matrix4();
+  g.traverse(o=>{if(!o.isMesh||o===g||Array.isArray(o.material)||o.children.length||!o.visible||o.material.transparent||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender)return;for(let p=o.parent;p&&p!==g;p=p.parent)if(!p.visible||pomin&&pomin.has(p))return;
+    const m=o.material,tx=x=>x?x.uuid:'',kl=(wgWartosci?[m.type,m.color.getHex(),m.emissive?m.emissive.getHex():'',m.emissiveIntensity,m.specular?m.specular.getHex():'',m.shininess,tx(m.map),tx(m.emissiveMap),m.side,m.flatShading,m.vertexColors,m.polygonOffset,m.polygonOffsetFactor,m.depthWrite,m.depthTest,m.stencilWrite,m.stencilFunc,m.stencilRef,m.stencilZPass].join():m.uuid)+'|'+Object.keys(o.geometry.attributes).sort()+'|'+o.renderOrder+o.castShadow+o.receiveShadow;
+    if(!K.has(kl))K.set(kl,[]);K.get(kl).push(o);});
+  K.forEach(L=>{if(L.length<2)return;const at=Object.keys(L[0].geometry.attributes),geo=L.map(o=>{const q=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();q.applyMatrix4(M.multiplyMatrices(odwr,o.matrixWorld));return q;}),n=new THREE.BufferGeometry();
+    for(const a of at){const T=geo.map(q=>q.attributes[a].array),r=new Float32Array(T.reduce((s,x)=>s+x.length,0));let k=0;for(const x of T){r.set(x,k);k+=x.length;}n.setAttribute(a,new THREE.BufferAttribute(r,L[0].geometry.attributes[a].itemSize));}
+    const s=new THREE.Mesh(n,L[0].material);s.castShadow=L[0].castShadow;s.receiveShadow=L[0].receiveShadow;s.renderOrder=L[0].renderOrder;L.forEach(o=>o.parent.remove(o));g.add(s);});}
+if(MIASTO)scene.children.forEach(o=>{if(o.isGroup&&o.userData.rola)zlaczCzesci(o,true);});
 zbudujWzory();   /* wzory drzew i domów jako instancje */
 const SCALENIE=scal();
 
@@ -1628,16 +1652,22 @@ const psZakl=()=>RANK.po?[4,0,1,2,3]:[0,1,2,3];   /* 4 = klasyfikacja po właśn
 function mojeCzasyPo(){if(RANK.mojCzas==null)return null;const o=RAJD.stan&&RAJD.stan.otwarty,c=psCzasy(),L=[];for(let i=1;i<PS_NR;i++){const x=o&&o.czasy&&o.czasy[i-1]!=null?+o.czasy[i-1]:c[i];if(x==null)return null;L.push(+x);}const w=WYSYLKA.odp;if(w&&!w.ok)return null;L.push(w&&w.rajd&&w.ps===PS_NR?+w.czas:RANK.mojCzas);return L;}
 const sumaCz=L=>Math.round(L.reduce((a,b)=>a+b,0)*1000)/1000;
 /* własny najlepszy rajd od razu z odpowiedzi serwera – plik rankingu odświeża się dopiero po kilku minutach */
-function zMoimRajdem(W){const s=RAJD.stan,ta=RANK.karta==='ta';if(!TRASA.rajd||!GRACZ.nick||(s&&s.poza)||!jawny(GRACZ))return W;const b=s&&s.najlepszy&&(s.tryb==='TA')===ta?s.najlepszy:null,M=PS_NR===3&&(TRASA.tryb==='ta')===ta?mojeCzasyPo():null;
+function mojRajd(){const s=RAJD.stan,ta=RANK.karta==='ta';if(!TRASA.rajd||!GRACZ.nick)return null;const b=s&&s.najlepszy&&(s.tryb==='TA')===ta?s.najlepszy:null,M=PS_NR===3&&(TRASA.tryb==='ta')===ta?mojeCzasyPo():null;
   let n=b?{nick:GRACZ.nick,czas:b.czas,czasy:b.czasy}:null;if(M&&(!n||sumaCz(M)<n.czas))n={nick:GRACZ.nick,czas:sumaCz(M),czasy:M,znak:znakZapisu()};   /* rajd właśnie ukończony: od razu z pamięci gry, zanim odpowie serwer */
-  if(!n)return W;const j=(W||[]).find(w=>w.nick===GRACZ.nick);if(j&&+j.czas<=n.czas)return W;return (W||[]).filter(w=>w!==j).concat(n).sort((a,c)=>a.czas-c.czas);}
+  return n;}
+function zMoimRajdem(W){const n=jaPoza()?null:mojRajd();if(!n)return W;const j=(W||[]).find(w=>w.nick===GRACZ.nick);if(j&&+j.czas<=n.czas)return W;return (W||[]).filter(w=>w!==j).concat(n).sort((a,c)=>a.czas-c.czas);}
+/* organizator (poza konkursem): własne czasy dokłada do tabel tylko jego gra – z jego konta i pamięci; u innych graczy ich nie ma */
+const jaPoza=()=>!!(TRASA.rajd&&GRACZ.nick&&RANK.karta!=='ta'&&((RAJD.stan&&RAJD.stan.poza)||!jawny(GRACZ)));
+function mojaPoza(){const n=jaPoza()&&mojRajd();return n?[{...n,ja:true}]:[];}
+function mojPsPoza(i){if(!jaPoza())return null;const s=RAJD.stan,L=[s&&s.tryb!=='TA'&&s.najlepszy&&s.najlepszy.czasy,s&&s.tryb!=='TA'&&s.otwarty&&s.otwarty.czasy,TRASA.tryb!=='ta'&&mojeCzasyPo()].map(c=>c&&+c[i]).filter(c=>c>0);return L.length?Math.min(...L):null;}
+const znakPoza=x=>x.ja?'WIDZISZ TYLKO TY':'POZA KONKURSEM';
 function znakZapisu(){const o=WYSYLKA.odp;return WYSYLKA.stan==='wysylam'?'ZAPISUJĘ…':WYSYLKA.stan==='blad'?'NIEWYSŁANY':o&&o.ok&&o.status==='moderacja'?'WERYFIKACJA':'TERAZ';}
 /* klasyfikacja po PS1 / po PS1 + PS2: inni z międzyczasami swojego najlepszego rajdu, gracz z czasami rajdu, który właśnie jedzie */
-function rysujPo(){const tab=document.getElementById('rTab'),n=RANK.po,M=mojeCzasyPo(),poza=!!(RAJD.stan&&RAJD.stan.poza),med=['🏆','🥈','🥉'];tab.classList.remove('zaw','zaw6');if(n>1)tab.classList.add('zaw6');
-  const w=(x,p)=>{const L=(x.czasy||[]).slice(0,n).map(Number);return L.length===n&&L.every(c=>c>0)?{nick:x.nick,L,s:sumaCz(L),p}:null;},ja=M&&GRACZ.nick&&jawny(GRACZ)?{nick:GRACZ.nick,L:M,s:sumaCz(M),p:poza,ja:true}:null,nie=x=>x&&!(ja&&x.nick===GRACZ.nick);
+function rysujPo(){const tab=document.getElementById('rTab'),n=RANK.po,M=mojeCzasyPo(),poza=jaPoza(),med=['🏆','🥈','🥉'];tab.classList.remove('zaw','zaw6');if(n>1)tab.classList.add('zaw6');
+  const w=(x,p)=>{const L=(x.czasy||[]).slice(0,n).map(Number);return L.length===n&&L.every(c=>c>0)?{nick:x.nick,L,s:sumaCz(L),p}:null;},ja=M&&GRACZ.nick?{nick:GRACZ.nick,L:M,s:sumaCz(M),p:poza,ja:true}:null,nie=x=>x&&!(ja&&x.nick===GRACZ.nick);
   const W=(RANK.W||[]).map(x=>w(x,false)).filter(nie),P=(RANK.poza||[]).map(x=>w(x,true)).filter(nie);if(ja)(poza?P:W).push(ja);W.sort((a,b)=>a.s-b.s);
   if(!W.length&&!P.length){tab.innerHTML='<tr><td colspan="6" style="color:#aaa;border:none;padding:40px">RANKING JEST JESZCZE PUSTY</td></tr>';return;}
-  const wiersz=(x,i)=>`<tr class="${x.p?'poza':i===0?'p1':''}${x.ja?' ja':''}"><td class="m">${x.p?'–':i+1+'.'}</td><td class="n">${nickH(x.nick)}${x.p?'<span class="nowy">POZA KONKURSEM</span>':x.ja?' <span class="nowy">'+znakZapisu()+'</span>':''}</td>${n>1?x.L.map(c=>`<td class="ps">${fmtR(c)}</td>`).join(''):''}<td class="c">${fmtR(x.s)}<span class="medal">${x.p?'':med[i]||''}</span></td></tr>`;
+  const wiersz=(x,i)=>`<tr class="${x.p?'poza':i===0?'p1':''}${x.ja?' ja':''}"><td class="m">${x.p?'–':i+1+'.'}</td><td class="n">${nickH(x.nick)}${x.p?'<span class="nowy">'+znakPoza(x)+'</span>':x.ja?' <span class="nowy">'+znakZapisu()+'</span>':''}</td>${n>1?x.L.map(c=>`<td class="ps">${fmtR(c)}</td>`).join(''):''}<td class="c">${fmtR(x.s)}<span class="medal">${x.p?'':med[i]||''}</span></td></tr>`;
   tab.innerHTML=(n>1?'<tr class="nag"><td class="m"></td><td class="n">KIEROWCA</td><td class="ps">PS1</td><td class="ps">PS2</td><td class="c">SUMA</td></tr>':'')+P.map(wiersz).join('')+W.map(wiersz).join('');doMnie();
   const m=W.findIndex(x=>x.ja);if(m>=0&&m<3&&!RANK.konf){RANK.konf=true;konfetti();}}
 function zmienPsRank(p){RANK.ps=p;ustawKarty();if(RANK.zaladowany)rysujTabele();}
@@ -1660,13 +1690,13 @@ document.addEventListener('pointerdown',e=>{const o=e.target.closest&&e.target.c
 document.addEventListener('scroll',()=>{if(dymEl)ukryjDym();},true);
 const UKRYCI=['JANUSZ SMOŁA'];const jawny=w=>!UKRYCI.includes(String(w&&w.nick||'').trim().toUpperCase());   /* organizator: jego czas nie jest pokazywany w wynikach zawodów (trasa testowa i Time Attack – widoczny) */
 async function wczytajRanking(){ustawKarty();RANK.zaladowany=false;RANK.W=null;RANK.akt=null;const nr=RANK.nr=(RANK.nr||0)+1;
-  document.getElementById('rTab').innerHTML=''+(TRASA.rajd&&jawny(GRACZ)&&GRACZ.nick&&mojeCzasyPo()?'<tr class="ja"><td class="m"></td><td class="n">'+nickH(GRACZ.nick)+'</td><td class="c">'+fmtR(sumaCz(mojeCzasyPo()))+'</td></tr>':'')+'<tr><td colspan="6" style="color:#888;border:none">WCZYTUJĘ...</td></tr>';document.getElementById('rAkt').textContent='';
+  document.getElementById('rTab').innerHTML=''+(TRASA.rajd&&GRACZ.nick&&mojeCzasyPo()?'<tr class="ja"><td class="m"></td><td class="n">'+nickH(GRACZ.nick)+'</td><td class="c">'+fmtR(sumaCz(mojeCzasyPo()))+'</td></tr>':'')+'<tr><td colspan="6" style="color:#888;border:none">WCZYTUJĘ...</td></tr>';document.getElementById('rAkt').textContent='';
   RANK.najlPlik=null;odswiezInfo();
   let d=null;try{const o=await fetch(RANK.plik+'?t='+Date.now(),{cache:'no-store'});if(o.ok)d=await o.json();}catch(e){}
   if(!rankingOtwarty()||nr!==RANK.nr)return;
   RANK.poza=d&&Array.isArray(d.poza)?d.poza:[];RANK.dsq=d&&Array.isArray(d.dsq)?d.dsq:[];RANK.W=d&&Array.isArray(d.wyniki)?d.wyniki:null;RANK.Wps=d&&Array.isArray(d.ps)?d.ps:[];if(d&&d.zawody){RANK.dsq=RANK.dsq.filter(jawny);RANK.W=RANK.W&&RANK.W.filter(jawny);RANK.poza=RANK.poza.filter(jawny);}RANK.akt=d&&d.aktualizacja;RANK.zaladowany=true;rysujTabele();}
 function komPS(x){return x==null?'<td class="ps">—</td>':typeof x==='object'?`<td class="ps dnf">${x.dnf!=null?fmtR(+x.dnf):'DNF'}<i class="kr"></i></td>`:`<td class="ps">${fmtR(+x)}</td>`;}   /* DNF z czasem 150% najszybszego (u DSQ bez czasu) */
-function rysujZawody(){const tab=document.getElementById('rTab'),akt=document.getElementById('rAkt'),W=zMoimRajdem(RANK.W),poza=RANK.poza||[],dsq=RANK.dsq||[];
+function rysujZawody(){const tab=document.getElementById('rTab'),akt=document.getElementById('rAkt'),W=zMoimRajdem(RANK.W)||(jaPoza()&&mojRajd()?[]:null),poza=(RANK.poza||[]).filter(w=>!(jaPoza()&&w.nick===GRACZ.nick)).concat(mojaPoza()),dsq=RANK.dsq||[];
   tab.classList.remove('zaw');tab.classList.add('zaw6');
   if(!W||(!W.length&&!poza.length&&!dsq.length)){const zt=(rankKarty()||{}).zaw,przed=zt&&zt.od&&Date.now()<Date.parse(zt.od);   /* przed startem: kiedy ruszają zawody */
     tab.innerHTML=`<tr><td colspan="6" style="color:#aaa;border:none;padding:40px;line-height:1.8">${przed?(zt.rajd?'RAJD RUSZA ':'ZAWODY RUSZAJĄ ')+odcGodz(zt.od)+'<br><span style="font-size:15px">TU POJAWIĄ SIĘ WYNIKI: PS1, PS2, PS3 I SUMA</span>':W?'RANKING JEST JESZCZE PUSTY':'RANKING JESZCZE NIE DZIAŁA'}</td></tr>`;return;}
@@ -1674,7 +1704,7 @@ function rysujZawody(){const tab=document.getElementById('rTab'),akt=document.ge
   if(!TRASA.rajd&&RANK.plik===TRASA.ranking){RANK.najlPlik=moje>=0?+W[moje].czas:null;odswiezInfo();}
   const wiersz=(w,i)=>`<tr class="${i===0?'p1':''}${i===moje?' ja':''}"><td class="m">${i+1}.</td><td class="n">${nickH(w.nick)}${w.znak?' <span class="nowy">'+w.znak+'</span>':''}</td>${ps(w)}<td class="c">${fmtR(+w.czas)}<span class="medal">${medal[i]||''}</span></td></tr>`;
   let h='<tr class="nag"><td class="m"></td><td class="n">KIEROWCA</td><td class="ps">PS1</td><td class="ps">PS2</td><td class="ps">PS3</td><td class="c">SUMA</td></tr>';
-  h+=poza.map(w=>`<tr class="poza"><td class="m">–</td><td class="n">${nickH(w.nick)}<span class="nowy">POZA KONKURSEM</span></td>${ps(w)}<td class="c">${fmtR(+w.czas)}</td></tr>`).join('');
+  h+=poza.map(w=>`<tr class="poza${w.ja?' ja':''}"><td class="m">–</td><td class="n">${nickH(w.nick)}<span class="nowy">${znakPoza(w)}</span></td>${ps(w)}<td class="c">${fmtR(+w.czas)}</td></tr>`).join('');
   h+=W.slice(0,RANK.ile).map(wiersz).join('');
   if(moje>=RANK.ile)h+='<tr class="kropki"><td colspan="6">...</td></tr>'+wiersz(W[moje],moje);
   h+=dsq.map(w=>`<tr class="dsq${w.nick===GRACZ.nick?' ja':''}"><td class="m">DSQ</td><td class="n">${nickH(w.nick)}</td>${ps(w)}<td class="c">DSQ</td></tr>`).join('');   /* 2 nieukończone odcinki: na dole tabeli */
@@ -1686,11 +1716,11 @@ function rysujTabele(){const tab=document.getElementById('rTab'),akt=document.ge
   if(TRASA.rajd?!RANK.ps:RANK.karta==='zaw')return rysujZawody();tab.classList.remove('zaw6');
   let W=RANK.W?RANK.W.slice():null;if(TRASA.rajd)W=W&&(RANK.Wps[RANK.ps-1]||[]).slice();const o=WYSYLKA.odp;let nowy=false;
   if(RANK.poMecie&&RANK.plik===TRASA.ranking&&o&&o.ok&&o.status==='ok'&&o.rekordOsobisty&&GRACZ.nick){W=(W||[]).filter(w=>w.nick!==GRACZ.nick);W.push({nick:GRACZ.nick,czas:o.czas});W.sort((a,b)=>a.czas-b.czas);nowy=true;}
-  if(!TRASA.rajd&&W&&!W.length&&((RANK.poza||[]).length||(RANK.dsq||[]).length))W=[];else if(!W||!W.length){tab.innerHTML=`<tr><td colspan="6" style="color:#aaa;border:none;padding:40px">${W?'RANKING JEST JESZCZE PUSTY':'RANKING JESZCZE NIE DZIAŁA'}</td></tr>`;return;}
+  const mp=TRASA.rajd&&RANK.ps?mojPsPoza(RANK.ps-1):null,mpH=mp?`<tr class="poza ja"><td class="m">–</td><td class="n">${nickH(GRACZ.nick)} <span class="nowy">WIDZISZ TYLKO TY</span></td><td class="c">${fmtR(mp)}</td></tr>`:'';if(mp&&(!W||!W.length))W=[];else if(!TRASA.rajd&&W&&!W.length&&((RANK.poza||[]).length||(RANK.dsq||[]).length))W=[];else if(!W||!W.length){tab.innerHTML=`<tr><td colspan="6" style="color:#aaa;border:none;padding:40px">${W?'RANKING JEST JESZCZE PUSTY':'RANKING JESZCZE NIE DZIAŁA'}</td></tr>`;return;}
   const medal=['🏆','🥈','🥉'];const moje=W.findIndex(w=>w.nick===GRACZ.nick);
   if(!TRASA.rajd&&RANK.plik===TRASA.ranking){RANK.najlPlik=moje>=0?+W[moje].czas:null;odswiezInfo();}   // najlepszy czas – z rankingu (i z odpowiedzi pośrednika po nowym rekordzie)
   const wiersz=(w,i)=>`<tr class="${i===0?'p1':''}${i===moje?' ja':''}"><td class="m">${i+1}.</td><td class="n">${nickH(w.nick)}${i===moje&&nowy?' <span class="nowy">NOWY</span>':''}</td><td class="c">${fmtR(+w.czas)}<span class="medal">${medal[i]||''}</span></td></tr>`;
-  let h=W.slice(0,RANK.ile).map(wiersz).join('');
+  let h=mpH+W.slice(0,RANK.ile).map(wiersz).join('');
   if(moje>=RANK.ile)h+='<tr class="kropki"><td colspan="3">...</td></tr>'+wiersz(W[moje],moje);
   const sklad=w=>Array.isArray(w.czasy)&&w.czasy.length?`<small>${w.czasy.map(c=>c&&typeof c==='object'?'DNF '+fmtR(+c.dnf):fmtR(+c)).join(' + ')}</small>`:'';   /* nieukończony odcinek: DNF z czasem 150% najszybszego */
   const pozaH=(RANK.poza||[]).map(w=>`<tr class="poza"><td class="m">–</td><td class="n">${nickH(w.nick)} <span class="nowy">POZA KONKURSEM</span>${sklad(w)}</td><td class="c">${fmtR(+w.czas)}</td></tr>`).join('');
@@ -2106,7 +2136,7 @@ function kamera(dt){cienAuta();const v=Math.hypot(A.vx,A.vz);const lead=4+Math.m
   else{oz=Math.min(oz,0)-VH*0.14;oz=Math.max(oz,-pionMax);}ox=Math.max(-poziomMax,Math.min(poziomMax,ox));const tx=A.x+ox,tz=A.z+oz;
   if(!celOK){cel.set(tx,0,tz);celOK=true;}if(!MIASTO)cel.x+=(tx-cel.x)*Math.min(1,dt*3.5);if(!MIASTO)cel.z+=(tz-cel.z)*Math.min(1,dt*3.5);
   /* przy prędkości kamera się oddala */ const vh=(MIASTO?24:18.5)+(MIASTO?6:8)*Math.min(1,v/(P.vmax/3.6));if(Math.abs(vh-VH)>0.01){VH+=(vh-VH)*Math.min(1,dt*(MIASTO?.35:1.5));camera.left=-VH*W/H/2;camera.right=VH*W/H/2;camera.top=VH/2;camera.bottom=-VH/2;camera.updateProjectionMatrix();}
-  camera.position.set(cel.x,80*Math.sin(pitch),cel.z+80*Math.cos(pitch));camera.lookAt(cel);pokazKafle(cel.x,cel.z-8,VH*W/H*0.6);   /* rysuj tylko kafle drzew/domów w kadrze */
+  camera.position.set(cel.x,80*Math.sin(pitch),cel.z+80*Math.cos(pitch));camera.lookAt(cel);if(MIASTO)pokazEgzemplarze(cel.x,cel.z,VH*W/H,VH,pitch);else pokazKafle(cel.x,cel.z-8,VH*W/H*0.6);   /* rysuj tylko kafle drzew/domów w kadrze */
   sun.position.set(cel.x-40,75,cel.z+30);sun.target.position.copy(cel);}   /* słońce z lewej z przodu: ściany od strony kamery oświetlone, cienie w górę ekranu (jak na wzorze) */   /* słońce wyżej: krótsze cienie, jak w grach z automatów */
 
 // HUD
