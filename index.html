@@ -71,6 +71,8 @@
   #ranking h2{font-size:16px;color:#ccc;margin:0 0 26px}
   #rTab{margin:0 auto;border-collapse:collapse;width:900px;font-size:22px}
 #rPrzew{width:fit-content;max-width:1220px;margin:0 auto;max-height:440px;overflow-x:hidden;overflow-y:auto;padding-right:6px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffd21f #1a1a2c}   /* wszyscy uczestnicy – długa lista przewijana */
+/* ranking: kolumna na wysokość ekranu – przycisk i napisy zawsze widoczne, kurczy się (i przewija) tylko lista */
+#ranking[style*="block"]{display:flex!important;flex-direction:column;align-items:center}#ranking>*{flex:none}#ranking>#rPrzew{flex:0 1 auto;min-height:120px;max-height:none}#ranking h1{margin-top:34px}#ranking #rPsy{margin-bottom:24px}#ranking #rInfo{margin:10px 0 2px}#ranking #rWyslij:empty{display:none}#ranking .start{margin-top:8px}#ranking #rAkt{margin:14px 0 14px}
 #rPrzew::-webkit-scrollbar{width:10px}#rPrzew::-webkit-scrollbar-thumb{background:#ffd21f}#rPrzew::-webkit-scrollbar-track{background:#1a1a2c}
 #rTab tr.nag td{position:sticky;top:0;background:#0f0f1c;z-index:1}
   #rTab td{padding:9px 14px;border-bottom:3px solid #2a2a3c}
