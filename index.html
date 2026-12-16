@@ -2091,15 +2091,16 @@ function krok(){
 // koleiny, które auto zostawia w śniegu: zostają do końca przejazdu (trasa miejska)
 const KOLN=MIASTO&&WAR?7000:0,KOLEINY=KOLN?new THREE.InstancedMesh(new THREE.PlaneGeometry(.24,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x59616c,transparent:true,opacity:.4,depthWrite:false}),KOLN):null;let kolIdx=0;
 if(KOLEINY){KOLEINY.instanceMatrix.setUsage(THREE.DynamicDrawUsage);KOLEINY.count=0;KOLEINY.frustumCulled=false;scene.add(KOLEINY);}
+/* do karty idą tylko świeżo dopisane ślady, nie cała lista (7000 sztuk co 0,6 m) */
+function dopiszSlad(im,i){const b=im.instanceMatrix,r=b.updateRange,o=i*16;if(r.count<0){r.offset=o;r.count=16;}else{const k=Math.max(r.offset+r.count,o+16);r.offset=Math.min(r.offset,o);r.count=k-r.offset;}b.needsUpdate=true;}
 const kolPop=[null,null];
 function koleina(v,fx,fz,rx,rz){if(A.wPowietrzu||v<.5)return;const w=PS_NR===3?1:Math.max(PS_NR===2?.7:0,wagaSniegu(A.x,A.z));if(w<.3){kolPop[0]=kolPop[1]=null;return;}
   A.kolD=(A.kolD||0)+v*DT;if(A.kolD<.6)return;A.kolD=0;
   [-0.72,0.72].forEach((bok,k)=>{const x=A.x+rx*bok-fx*1.25,z=A.z+rz*bok-fz*1.25,q=kolPop[k];kolPop[k]=[x,z];if(!q)return;const dx=x-q[0],dz=z-q[1],L=Math.hypot(dx,dz);if(L<.05||L>3)return;   /* odcinek od poprzedniego punktu tego koła – ślad ciągły także w łuku */
-    _m.compose(_p.set(q[0]+dx/2,.052,q[1]+dz/2),_q.setFromEuler(_e.set(0,Math.atan2(dx,dz),0)),_s.set(.55+.45*w,1,L));KOLEINY.setMatrixAt(kolIdx,_m);kolIdx=(kolIdx+1)%KOLN;KOLEINY.count=Math.min(KOLN,KOLEINY.count+1);});KOLEINY.instanceMatrix.needsUpdate=true;}
+    _m.compose(_p.set(q[0]+dx/2,.052,q[1]+dz/2),_q.setFromEuler(_e.set(0,Math.atan2(dx,dz),0)),_s.set(.55+.45*w,1,L));KOLEINY.setMatrixAt(kolIdx,_m);dopiszSlad(KOLEINY,kolIdx);kolIdx=(kolIdx+1)%KOLN;KOLEINY.count=Math.min(KOLN,KOLEINY.count+1);});}
 function efektyKroku(){const o=SIM.ost,v=o.v,fx=o.fx,fz=o.fz,rx=o.rx,rz=o.rz,we=o.we;if(!we)return;if(KOLEINY)koleina(v,fx,fz,rx,rz);
   A.sladD=(A.sladD||0)+v*DT;const sladOn=(A.dryf||we.reczny||(we.ham&&v>8))&&!A.wPowietrzu&&v>4;if(!sladOn)A.sladD=0;if(sladOn&&A.sladD>=0.9){const dl=A.sladD;A.sladD=0;for(const bok of [-0.72,0.72]){const tx=A.x+rx*bok-fx*1.25,tz=A.z+rz*bok-fz*1.25;
-      _m.compose(_p.set(tx-A.vx/v*dl/2,A.y+0.06,tz-A.vz/v*dl/2),_q.setFromEuler(_e.set(0,Math.atan2(A.vx,A.vz),0)),_s.set(1,1,(dl+0.12)/0.8));SLADY.setMatrixAt(sladIdx,_m);sladIdx=(sladIdx+1)%900;SLADY.count=Math.min(900,SLADY.count+1);}
-    SLADY.instanceMatrix.needsUpdate=true;
+      _m.compose(_p.set(tx-A.vx/v*dl/2,A.y+0.06,tz-A.vz/v*dl/2),_q.setFromEuler(_e.set(0,Math.atan2(A.vx,A.vz),0)),_s.set(1,1,(dl+0.12)/0.8));SLADY.setMatrixAt(sladIdx,_m);dopiszSlad(SLADY,sladIdx);sladIdx=(sladIdx+1)%900;SLADY.count=Math.min(900,SLADY.count+1);}
     if(Math.random()<.6){const k=kurz[kurzIdx];kurzIdx=(kurzIdx+1)%80;k.x=A.x-fx*2;k.z=A.z-fz*2;k.y=A.y+.3;k.vx=-fx*2+(Math.random()-.5)*2;k.vz=-fz*2+(Math.random()-.5)*2;k.vy=1+Math.random();k.t=1;}}}
 function koniec(){stan='meta';const t=czas+kara;const b=najlepszy();const rekord=!ZAW.zapoz&&(!b||t<b);   /* zapoznanie (50 km/h) nie jest rekordem */if(!window.PAUZA)wyslijPrzejazd(t);if(rekord&&!window.PAUZA){dzwiekStartu('fanfary');konfetti();}   /* nowy rekord: fanfary + konfetti */{const t0=Date.now();(function rk(){if(stan!=='meta'||window.PAUZA)return;const v=Math.hypot(A.vx,A.vz),dt0=Date.now()-t0;if(v<0.3&&dt0>2000)setTimeout(()=>{if(stan==='meta'&&!window.PAUZA)pokazRanking(t);},900);else if(dt0>10000)pokazRanking(t);else setTimeout(rk,200);})();}   /* ranking, gdy auto stanie przy mecie STOP (najpóźniej po 10 s) */
   const km=document.getElementById('komunikat');km.style.display='block';
@@ -2502,8 +2503,10 @@ function rozgrzejZnaki(){const wz=[HOPA,SZYK,PROSTO,HAMULEC];for(const a of [0.2
   el.notka.style.transform='translate(800px,450px) translate(-50%,-50%)';el.notka.style.flexWrap='wrap';el.notka.style.width='1500px';el.notka.style.opacity='0.02';el.notka.innerHTML=wz.join('');ostNotka=null;HUDP.rozgrzewka=3;}
 function rozgrzej(){rozgrzejZnaki();   /* jednorazowo przy starcie: kompilacja wszystkich shaderów i wysłanie wszystkich tekstur do karty – bez przycięć, gdy nowe obiekty wjeżdżają w kadr */
   const fc=[];scene.traverse(o=>{if(o.isMesh||o.isSprite||o.isLineSegments){fc.push([o,o.frustumCulled,o.visible]);o.frustumCulled=false;if(o.userData.kafel)o.visible=true;}});
+  /* rzeczy, które na początku są ukryte albo mają 0 sztuk (koleiny, ślady, płomień, drobnica poza kadrem), też muszą się raz narysować – inaczej karta przygotowuje je dopiero w czasie jazdy */
+  const uk=[];scene.traverse(o=>{if(o.isLight)return;uk.push([o,o.visible,o.count]);o.visible=true;if(o.isInstancedMesh&&!o.count)o.count=1;});
   try{renderer.compile(scene,camera);renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);}catch(e){}
-  for(const [o,f,v] of fc){o.frustumCulled=f;o.visible=v;}}
+  for(const [o,v,n] of uk){o.visible=v;if(o.isInstancedMesh)o.count=n;}for(const [o,f,v] of fc){o.frustumCulled=f;o.visible=v;}}
 // optymalizacja bez zmiany wyglądu: nieruchome obiekty sceny nie przeliczają macierzy w każdej klatce (ruszają się tylko auto, duch, cień auta, płomień, słońce i kamera)
 function zamrozStatyczne(){const ruch=new Set([car,ghost,CIEN_AUTA,PLOMIEN,sun,sun.target,camera]);for(const c of scene.children){if(ruch.has(c))continue;c.updateMatrixWorld(true);c.traverse(o=>{o.matrixAutoUpdate=false;});}}
 document.fonts.ready.then(()=>{nowyPrzejazd();stan='menu';kamera(1);zamrozStatyczne();rozgrzej();requestAnimationFrame(petla);document.title='Kropek Rally Team Time Attack 🏁';document.body.dataset.gotowe=JSON.stringify({scalone:SCALENIE,dl:Math.round(DLUGOSC)});
