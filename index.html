@@ -2248,6 +2248,8 @@ addEventListener('resize',dopasuj);dopasuj();
 // 6 biegów, 7000 obr./min przy 160 km/h na szóstce; automatyczna zmiana biegów (biegu nie pokazujemy w HUD).
 const SIL={rpm:900,bieg:1,zmiana:0,gazPrzed:false,strzaly:[],plomien:0};
 const BIEG_VMAX=[45,70,93,115,138,160];      // km/h przy 7000 obr./min na kolejnych biegach
+/* półautomat cofa hamulcem i nie ma osobnego wstecznego – licznik pokazuje wtedy R (tylko napis, fizyka bez zmian) */
+function biegNaLiczniku(){if(SIM.skrz!==1)return SIM.bieg;const v=-A.vx*Math.sin(A.h)-A.vz*Math.cos(A.h);SIL.cofa=v<-.05&&(SIL.cofa||!!(WE&&WE.ham)&&v<-.3);return SIL.cofa?-1:SIM.bieg;}
 function obrotyNaBiegu(kmh,b){return 7000*kmh/(BIEG_VMAX[b-1]*(SIM.kod?KRT_KOD:1));}
 function silnikKrok(dt){
   const kmh=Math.hypot(A.vx,A.vz)*3.6;
@@ -2297,7 +2299,7 @@ OBR.tlo=(()=>{const S=96,cv=document.createElement('canvas');cv.width=cv.height=
   c.font='bold 6px Arial';c.fillText('rpm x100',cx,cy-13);return {cv,kat,cx,cy,R};})();
 function rysujObrotomierz(){const c=OBR.c,t=OBR.tlo;c.clearRect(0,0,96,96);c.drawImage(t.cv,0,0);
   const a=t.kat(Math.min(82,SIL.rpm/100));c.strokeStyle=NOC?'#ff3a26':'#e8241c';c.lineWidth=3;if(NOC){c.shadowColor='#ff2010';c.shadowBlur=5;}c.beginPath();c.moveTo(t.cx+Math.cos(a)*6,t.cy-Math.sin(a)*6);c.lineTo(t.cx+Math.cos(a)*(t.R-9),t.cy-Math.sin(a)*(t.R-9));c.stroke();c.shadowBlur=0;
-  if(SIM.skrz>0&&stan!=='menu'){c.fillStyle=SIM.bieg===0?'#3cff6a':'#ffd21f';c.font='bold 17px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(SIM.bieg===0?'N':SIM.bieg<0?'R':String(SIM.bieg),t.cx,t.cy+27);}   /* bieg – tylko półautomat i manual */
+  if(SIM.skrz>0&&stan!=='menu'){const bg=biegNaLiczniku();c.fillStyle=bg===0?'#3cff6a':'#ffd21f';c.font='bold 17px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(bg===0?'N':bg<0?'R':String(bg),t.cx,t.cy+27);}   /* bieg – tylko półautomat i manual */
   c.fillStyle=NOC?'#050505':'#151515';c.beginPath();c.arc(t.cx,t.cy,8,0,7);c.fill();c.fillStyle=NOC?'#161314':'#3a3a3a';c.beginPath();c.arc(t.cx-2,t.cy-2,3,0,7);c.fill();}
 
 // ----- dźwięk (Web Audio) -----
