@@ -1830,7 +1830,7 @@ function rajdKarta(t,inf,sb){const op=document.getElementById('odcOpis'),st=RAJD
   sb.textContent=!st?(RAJD.laduje?'SPRAWDZAM…':'START (ENTER)'):n>1?'START DO PS'+n:st.ukonczone?'JESZCZE RAZ CAŁY RAJD (PS1)':'START RAJDU (PS1)';}
 async function rajdStart(){if(ZAW_CZEKA||stan!=='menu')return;if(rajdCzeka()||!RAJD.stan){RAJD.blad='';await rajdOdswiez();return;}if(!RAJD.stan.zarejestrowany){otworzZawOkno();return;}
   if(rajdPrzed(TRASA)||(TRASA.tryb==='zawody'&&zawKoniec(TRASA))){pokazOdcinek();return;}const n=rajdNastepny();if(n!==PS_NR){psWczytaj(n);return;}
-  RAJD.blad='';ZAW_CZEKA=true;ladowanieStartu('ŁADOWANIE<br>PS'+n+'…');let o=null;try{o=await posrednik({akcja:'rajd_start',rajd:TRASA.id,kod:GRACZ.kod,nick:GRACZ.nick,ps:n});}catch(e){}ZAW_CZEKA=false;
+  RAJD.blad='';ZAW_CZEKA=true;ladowanieStartu('ŁADOWANIE<br>PS'+n+'…');let o=null;for(let i=0;i<4;i++){if(i){ladowanieStartu('SERWER ZAJĘTY<br>PONAWIAM…');await new Promise(r=>setTimeout(r,1500*i));}o=null;try{o=await posrednik({akcja:'rajd_start',rajd:TRASA.id,kod:GRACZ.kod,nick:GRACZ.nick,ps:n});}catch(e){}if(!o||o.ok||!/BŁĄD SERWERA.*(blokad|lock)/i.test(o.blad||''))break;}   /* kolejka na serwerze pełna: start się nie zapisał, więc można bezpiecznie ponowić */ZAW_CZEKA=false;
   if(!o||!o.ok){koniecLadowaniaStartu(true);if(o&&o.stan){RAJD.stan=o.stan;rajdZapamietaj();}RAJD.blad=o?o.blad||'NIE UDAŁO SIĘ WYSTARTOWAĆ':'BRAK POŁĄCZENIA – START WYMAGA INTERNETU';pokazOdcinek();return;}
   RAJD.token=o.token;RAJD.ostToken=o.token;if(RAJD.stan)RAJD.stan.otwarty=null;rajdZapamietaj();startJazdy();koniecLadowaniaStartu();}
 /* po mecie: najpierw wynik musi dojść do serwera, dopiero potem wczytuje się kolejny odcinek */
