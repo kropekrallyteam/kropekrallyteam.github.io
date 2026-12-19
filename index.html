@@ -2,7 +2,8 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Time Attack">
 <title>Kropek Rally Team Time Attack 🏁</title>
 <!-- podgląd linku na Facebooku / Messengerze / WhatsAppie (Open Graph) – grafika 1200×630 z folderu grafika_fb -->
 <meta name="description" content="Rajd Barbórka Gorlicka · 16.12 od 18:00 do 23.12 · PS1, PS2, PS3 · Do wygrania LEGO Speed Champions 77260 Toyota Supra MK4">
@@ -232,6 +233,7 @@
 #obroc b{font-size:18px;line-height:1.7;color:#ffd21f;font-weight:normal}#obroc small{font-size:10px;line-height:1.8;color:#aaa;margin-top:22px}
 @keyframes obrocTel{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 @media (orientation:portrait) and (pointer:coarse){#obroc:not(.zamkniete){display:flex}}
+#pelnyBtn{display:none;position:absolute;left:28px;top:26px;z-index:3;padding:16px 22px;font-size:20px;line-height:1.45;text-align:center;color:#101018;background:#ffd21f;border:5px solid #101018;box-shadow:5px 5px 0 #000;cursor:pointer}
 body.obrocony #obroc{display:none!important}   /* obraz już obrócony – plansza „obróć telefon” zbędna */
 </style>
 </head>
@@ -286,6 +288,7 @@ body.obrocony #obroc{display:none!important}   /* obraz już obrócony – plans
   <div class="rajdOpc" id="rajdOpc"><div class="wiersz">SKRZYNIA BIEGÓW:<div class="tik" data-skrz="0"><i><svg viewBox="0 0 9 9"><path d="M1.2 4.8 L3.6 7.2 L7.9 1.8" stroke="#3cff6a" stroke-width="1.9" fill="none" stroke-linecap="square"/></svg></i>AUTOMAT</div><div class="tik" data-skrz="1"><i><svg viewBox="0 0 9 9"><path d="M1.2 4.8 L3.6 7.2 L7.9 1.8" stroke="#3cff6a" stroke-width="1.9" fill="none" stroke-linecap="square"/></svg></i>PÓŁAUTOMAT</div><div class="tik" data-skrz="2"><i><svg viewBox="0 0 9 9"><path d="M1.2 4.8 L3.6 7.2 L7.9 1.8" stroke="#3cff6a" stroke-width="1.9" fill="none" stroke-linecap="square"/></svg></i>MANUAL</div></div>
     <div class="wiersz" id="kodWiersz"></div><div id="kodInfo"></div></div>
   <p id="menuKlaw">STRZAŁKI / WSAD – JAZDA · SPACJA – RĘCZNY · R – RESTART · ESC – MENU</p>
+  <div id="pelnyBtn">PEŁNY<br>EKRAN</div>
   <div id="kontoBtn" title="KONTO"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="5" y="1" width="6" height="6" fill="#ffd21f"/><rect x="4" y="2" width="8" height="4" fill="#ffd21f"/><rect x="2" y="9" width="12" height="6" fill="#ffd21f"/><rect x="3" y="8" width="10" height="2" fill="#ffd21f"/></svg><span id="nickPokaz">—</span></div>
   <div id="zawInfo"></div>
   <div class="przyciski"><div class="start" id="startBtn">…</div><div class="start drugi" id="rankingBtn">RANKING <span class="emoji">🏆</span></div><div class="start drugi" id="zasadyBtn">ZASADY <span class="emoji">📕</span></div></div>
@@ -2242,9 +2245,23 @@ function hud(klatka){beczkaHud();
 
 // skalowanie ekranu do okna (16:9, piksele bez wygładzania)
 /* telefon w pionie (np. przeglądarka w aplikacji Facebooka nie obraca strony): obraz gry obrócony o 90° – wystarczy przekręcić telefon, dotyk działa, bo przyciski obracają się razem z obrazem */
-function dopasuj(){const pion=innerHeight>innerWidth&&matchMedia('(pointer:coarse)').matches;document.body.classList.toggle('obrocony',pion);
-  const s=pion?Math.min(innerHeight/1600,innerWidth/900):Math.min(innerWidth/1600,innerHeight/900);const e=document.getElementById('ekran');e.style.transform=`translate(-50%,-50%) ${pion?'rotate(90deg) ':''}scale(${s})`;e.style.transformOrigin='50% 50%';}
+/* liczy się to, co naprawdę widać (visualViewport): „Wersja na komputer” rozkłada stronę na 980 px i ją pomniejsza, a Samsung Internet potrafi powiększyć stronę mimo zakazu. Wysokość z proporcji okna, żeby klawiatura ekranowa nie zmniejszała gry */
+function dopasuj(){const vv=window.visualViewport,W=vv&&vv.width>0?vv.width:innerWidth,H=W*innerHeight/innerWidth,X=vv?vv.offsetLeft:0,Y=vv?vv.offsetTop:0;
+  const pion=H>W&&matchMedia('(pointer:coarse)').matches;document.body.classList.toggle('obrocony',pion);
+  const s=pion?Math.min(H/1600,W/900):Math.min(W/1600,H/900);const e=document.getElementById('ekran');e.style.left=X+W/2+'px';e.style.top=Y+H/2+'px';e.style.transform=`translate(-50%,-50%) ${pion?'rotate(90deg) ':''}scale(${s})`;e.style.transformOrigin='50% 50%';}
 addEventListener('resize',dopasuj);dopasuj();
+addEventListener('orientationchange',()=>{for(const t of [100,400,900])setTimeout(dopasuj,t);});   /* część przeglądarek podaje nowe wymiary dopiero chwilę po obrocie */
+if(window.visualViewport){const vz=()=>{const a=document.activeElement;if(!a||a.tagName!=='INPUT')dopasuj();};visualViewport.addEventListener('resize',vz);visualViewport.addEventListener('scroll',vz);document.addEventListener('focusout',()=>setTimeout(dopasuj,300));}   /* przy pisaniu (klawiatura na ekranie) kadr się nie rusza */
+{let ost='';setInterval(()=>{const v=window.visualViewport,a=document.activeElement;if(a&&a.tagName==='INPUT')return;const k=[innerWidth,innerHeight,v&&v.width,v&&v.offsetLeft,v&&v.offsetTop].join();if(k!==ost){ost=k;dopasuj();}},700);}   /* zabezpieczenie: nie każda przeglądarka zgłasza zmianę okna */
+/* TELEFON: pełny ekran bez pasków przeglądarki. Włącza się przy pierwszym dotknięciu; gdy gracz sam z niego wyjdzie, zostaje wyłączony do naciśnięcia PEŁNY EKRAN w menu. iPhone tego nie pozwala stronom – tam przycisku nie ma */
+{const D=document.documentElement,wl=D.requestFullscreen||D.webkitRequestFullscreen,btn=document.getElementById('pelnyBtn'),jest=()=>document.fullscreenElement||document.webkitFullscreenElement;
+ const chce=v=>{try{if(v===undefined)return sessionStorage.getItem('krt_pelny')!=='0';sessionStorage.setItem('krt_pelny',v);}catch(e){return true;}};
+ const odsw=()=>{btn.style.display=jest()?'none':'block';dopasuj();};
+ const wlacz=()=>{try{const p=wl.call(D,{navigationUI:'hide'});const poziom=()=>{try{const q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(q&&q.catch)q.catch(()=>{});}catch(e){}};if(p&&p.then)p.then(poziom).catch(()=>{});else poziom();}catch(e){}};
+ if(wl&&(document.fullscreenEnabled||document.webkitFullscreenEnabled)&&'ontouchstart' in window&&matchMedia('(pointer:coarse)').matches){odsw();
+  btn.addEventListener('click',e=>{e.stopPropagation();chce('1');wlacz();});
+  addEventListener('touchend',e=>{if(jest()||!chce()||stan==='jazda'||stan==='odliczanie'||(e.target.closest&&e.target.closest('a,input,#pelnyBtn')))return;wlacz();},{capture:true,passive:true});
+  for(const z of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(z,()=>{odsw();setTimeout(dopasuj,300);if(!jest())setTimeout(()=>{if(!jest()&&document.visibilityState==='visible')chce('0');},600);});}}
 
 
 
