@@ -1683,10 +1683,11 @@ document.getElementById('rPsy').addEventListener('click',e=>{const s=e.target.cl
 function zmienKarte(k){const K=rankKarty();if(!K||k===RANK.karta||(k==='ta'&&!K.taOtw))return;RANK.karta=k;wczytajRanking();}
 document.getElementById('rKarty').addEventListener('click',e=>{const s=e.target.closest('.karta');if(s)zmienKarte(s.dataset.k);});
 async function pokazRanking(mojCzas){RANK.poMecie=mojCzas!=null;RANK.konf=false;RANK.mojCzas=mojCzas;RANK.karta=null;RANK.po=TRASA.rajd&&mojCzas!=null&&PS_NR<3?PS_NR:0;RANK.ps=RANK.po?4:0;document.getElementById('rPowrot').textContent=czyRajd()&&mojCzas!=null?'DALEJ (ESC)':'POWRÓT (ESC)';odswiezWysylke();document.getElementById('menu').style.display='none';document.getElementById('komunikat').style.display='none';RANK.el.style.display='block';wczytajRanking();}
-/* puchary i medale przy nicku: podium wszystkich zawodów (najnowsze pierwsze), przy nicku najwyżej 5 ostatnich; dymek po najechaniu / dotknięciu */
-const PODIA=[{nazwa:'ZAWODY BRZYSKA 2026',opis:'25. RAJD NIEPODLEGŁOŚCI · 28.11–5.12.2026',podium:['SAMURAI','REMPEJ','JAYSON']}];
+/* puchary i medale przy nicku: podium wszystkich zawodów od najstarszych do najnowszych (nowe dopisujemy na końcu = z prawej), przy nicku najwyżej 5 ostatnich; dymek po najechaniu / dotknięciu */
+const PODIA=[{nazwa:'ZAWODY BRZYSKA 2026',opis:'25. RAJD NIEPODLEGŁOŚCI · 28.11–5.12.2026',podium:['SAMURAI','REMPEJ','JAYSON']},
+  {nazwa:'BARBÓRKA GORLICKA 2026',opis:'RAJD PS1–PS3 · 16–23.12.2026',podium:['REMPEJ','CLIMBIX2','PATRYK17']}];
 const ODZ_E=['🏆','🥈','🥉'],ODZ_M=['1. MIEJSCE','2. MIEJSCE','3. MIEJSCE'];
-function odznaki(nick){const n=String(nick||'').trim().toUpperCase(),L=[];PODIA.forEach((z,zi)=>{const m=z.podium.indexOf(n);if(m>=0)L.push(`<span class="odz" data-z="${zi}" data-m="${m}">${ODZ_E[m]}</span>`);});return L.length?'<span class="odzn">'+L.slice(0,5).join('')+'</span>':'';}
+function odznaki(nick){const n=String(nick||'').trim().toUpperCase(),L=[];PODIA.forEach((z,zi)=>{const m=z.podium.indexOf(n);if(m>=0)L.push(`<span class="odz" data-z="${zi}" data-m="${m}">${ODZ_E[m]}</span>`);});return L.length?'<span class="odzn">'+L.slice(-5).join('')+'</span>':'';}
 function nickH(nick){return htmlTekst(nick)+odznaki(nick);}
 const DYM=document.createElement('div');DYM.id='dymOdz';document.getElementById('ekran').appendChild(DYM);let dymEl=null;
 function wEkranie(el){let x=0,y=0,e=el;const ek=document.getElementById('ekran');while(e&&e!==ek){x+=e.offsetLeft;y+=e.offsetTop;const op=e.offsetParent;let p=e.parentNode;while(p&&p!==op&&p!==ek){x-=p.scrollLeft||0;y-=p.scrollTop||0;p=p.parentNode;}if(op&&op!==ek){x-=op.scrollLeft||0;y-=op.scrollTop||0;}e=op;}return{x,y};}
